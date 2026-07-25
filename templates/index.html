@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Veritas — Fake News Detector</title>
+<style>
+  :root {
+    --ink: #1b1a17;
+    --paper: #f2ede2;
+    --paper-2: #e8e1d2;
+    --rule: #c9bfa8;
+    --wire-red: #a3311f;
+    --wire-green: #3c5d3f;
+    --gold: #a8863d;
+    --mono: 'Courier New', Courier, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: Georgia, 'Times New Roman', serif;
+    background-image:
+      linear-gradient(var(--paper) 0%, var(--paper) 100%),
+      repeating-linear-gradient(0deg, rgba(0,0,0,0.015) 0px, rgba(0,0,0,0.015) 1px, transparent 1px, transparent 2px);
+  }
+  .masthead {
+    border-bottom: 4px double var(--ink);
+    padding: 28px 24px 14px;
+    text-align: center;
+  }
+  .masthead .kicker {
+    font-family: var(--mono);
+    letter-spacing: 4px;
+    font-size: 11px;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 6px;
+  }
+  .masthead h1 {
+    font-size: clamp(36px, 7vw, 64px);
+    margin: 0;
+    letter-spacing: 1px;
+    font-weight: normal;
+  }
+  .masthead .sub {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: #6b6455;
+    margin-top: 8px;
+    letter-spacing: 1px;
+  }
+  .masthead .rule-row {
+    display: flex;
+    justify-content: center;
+    gap: 18px;
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #8a806c;
+  }
+
+  main {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  .lede {
+    text-align: center;
+    max-width: 620px;
+    margin: 0 auto 36px;
+    color: #4a4436;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  .desk {
+    background: var(--paper-2);
+    border: 1px solid var(--rule);
+    padding: 28px;
+    position: relative;
+  }
+  .desk::before {
+    content: "EXHIBIT A";
+    position: absolute;
+    top: -11px;
+    left: 24px;
+    background: var(--paper);
+    padding: 0 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--gold);
+  }
+
+  label.field-label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    color: #6b6455;
+    margin-bottom: 10px;
+  }
+
+  textarea#article-text {
+    width: 100%;
+    min-height: 180px;
+    resize: vertical;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    padding: 16px;
+    font-family: Georgia, serif;
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--ink);
+  }
+  textarea#article-text:focus {
+    outline: 2px solid var(--gold);
+    outline-offset: -2px;
+  }
+
+  .desk-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .char-count {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #8a806c;
+  }
+
+  button#analyze-btn {
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    padding: 14px 28px;
+    font-family: var(--mono);
+    letter-spacing: 2px;
+    font-size: 13px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  button#analyze-btn:hover:not(:disabled) { background: var(--wire-red); }
+  button#analyze-btn:disabled { opacity: 0.5; cursor: wait; }
+
+  .verdict {
+    margin-top: 32px;
+    display: none;
+    border-top: 4px double var(--ink);
+    padding-top: 24px;
+    animation: stamp-in 0.35s ease;
+  }
+  .verdict.show { display: block; }
+  @keyframes stamp-in {
+    from { opacity: 0; transform: scale(1.08) rotate(-2deg); }
+    to { opacity: 1; transform: scale(1) rotate(-2deg); }
+  }
+
+  .stamp {
+    display: inline-block;
+    border: 5px solid var(--wire-green);
+    color: var(--wire-green);
+    font-family: var(--mono);
+    font-weight: bold;
+    font-size: 26px;
+    letter-spacing: 4px;
+    padding: 10px 26px;
+    transform: rotate(-2deg);
+    text-transform: uppercase;
+  }
+  .stamp.fake {
+    border-color: var(--wire-red);
+    color: var(--wire-red);
+  }
+
+  .verdict-meta {
+    margin-top: 18px;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: #4a4436;
+    line-height: 2;
+  }
+  .meter {
+    height: 10px;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    margin-top: 6px;
+    overflow: hidden;
+  }
+  .meter-fill {
+    height: 100%;
+    background: var(--wire-red);
+    width: 0%;
+    transition: width 0.5s ease;
+  }
+  .meter-fill.real { background: var(--wire-green); }
+
+  .error-box {
+    margin-top: 20px;
+    border-left: 3px solid var(--wire-red);
+    padding: 10px 14px;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--wire-red);
+    display: none;
+  }
+  .error-box.show { display: block; }
+
+  .stats-strip {
+    margin-top: 48px;
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    flex-wrap: wrap;
+    font-family: var(--mono);
+    text-align: center;
+  }
+  .stats-strip .stat-num {
+    font-size: 28px;
+    color: var(--gold);
+  }
+  .stats-strip .stat-label {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: #6b6455;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  footer {
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: #8a806c;
+    padding: 20px;
+  }
+</style>
+</head>
+<body>
+
+<div class="masthead">
+  <div class="kicker">Automated Verification Desk</div>
+  <h1>The Veritas Wire</h1>
+  <div class="sub">NLP · TF-IDF · TensorFlow</div>
+  <div class="rule-row">
+    <span>VOL. I</span><span>·</span><span id="today-date"></span><span>·</span><span>NO PAYWALL</span>
+  </div>
+</div>
+
+<main>
+  <p class="lede">
+    Paste a headline or article below. A TF-IDF + neural network model, trained
+    on labeled real and fake news, will render a verdict with a confidence score.
+  </p>
+
+  <div class="desk">
+    <label class="field-label" for="article-text">Article text</label>
+    <textarea id="article-text" placeholder="Paste the article or headline here..."></textarea>
+    <div class="desk-footer">
+      <span class="char-count" id="char-count">0 characters</span>
+      <button id="analyze-btn">Submit for Review</button>
+    </div>
+
+    <div class="error-box" id="error-box"></div>
+
+    <div class="verdict" id="verdict">
+      <div id="stamp" class="stamp">REAL</div>
+      <div class="verdict-meta">
+        <div>CONFIDENCE — <span id="confidence-val">0</span>%</div>
+        <div class="meter"><div class="meter-fill" id="meter-fill"></div></div>
+        <div style="margin-top:10px;">P(fake) = <span id="prob-fake">0</span>%</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats-strip">
+    <div>
+      <div class="stat-num" id="model-acc">—</div>
+      <div class="stat-label">Model Accuracy</div>
+    </div>
+    <div>
+      <div class="stat-num" id="model-f1">—</div>
+      <div class="stat-label">F1 Score</div>
+    </div>
+    <div>
+      <div class="stat-num">TF-IDF</div>
+      <div class="stat-label">Vectorization</div>
+    </div>
+  </div>
+</main>
+
+<footer>BUILT WITH PYTHON, TENSORFLOW &amp; FLASK — FOR EDUCATIONAL / PORTFOLIO USE</footer>
+
+<script>
+  document.getElementById('today-date').textContent = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+
+  const metrics = {{ metrics | tojson }};
+  if (metrics.accuracy !== null && metrics.accuracy !== undefined) {
+    document.getElementById('model-acc').textContent = (metrics.accuracy * 100).toFixed(1) + '%';
+  }
+  if (metrics.f1_score !== null && metrics.f1_score !== undefined) {
+    document.getElementById('model-f1').textContent = metrics.f1_score.toFixed(3);
+  }
+
+  const textarea = document.getElementById('article-text');
+  const charCount = document.getElementById('char-count');
+  textarea.addEventListener('input', () => {
+    charCount.textContent = textarea.value.length + ' characters';
+  });
+
+  const btn = document.getElementById('analyze-btn');
+  const verdictBox = document.getElementById('verdict');
+  const stamp = document.getElementById('stamp');
+  const confidenceVal = document.getElementById('confidence-val');
+  const probFake = document.getElementById('prob-fake');
+  const meterFill = document.getElementById('meter-fill');
+  const errorBox = document.getElementById('error-box');
+
+  btn.addEventListener('click', async () => {
+    const text = textarea.value.trim();
+    errorBox.classList.remove('show');
+    if (!text) {
+      errorBox.textContent = 'Please paste some article text first.';
+      errorBox.classList.add('show');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Analyzing...';
+
+    try {
+      const res = await fetch('/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || 'Something went wrong.');
+      }
+
+      stamp.textContent = data.label;
+      stamp.classList.toggle('fake', data.label === 'FAKE');
+      confidenceVal.textContent = data.confidence;
+      probFake.textContent = data.prob_fake;
+      meterFill.style.width = data.prob_fake + '%';
+      meterFill.classList.toggle('real', data.label === 'REAL');
+
+      verdictBox.classList.add('show');
+    } catch (err) {
+      errorBox.textContent = err.message;
+      errorBox.classList.add('show');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Submit for Review';
+    }
+  });
+</script>
+
+</body>
+</html>
